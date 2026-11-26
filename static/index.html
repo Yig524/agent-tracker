@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Agent Tracker · 多端项目活动统计</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+            <path d="M14 17.5h7M17.5 14v7"></path>
+          </svg>
+        </div>
+        <div>
+          <h1>Agent Tracker</h1>
+          <div class="brand-sub" id="scanStatusText">正在加载数据…</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="agent-health-bar" id="agentHealthBar" title="各 Agent 数据源扫描状态"></div>
+        <button class="btn btn-ghost" id="btnIgnored" type="button">
+          忽略列表 <span class="badge-count" id="ignoredCount">0</span>
+        </button>
+        <button class="btn btn-ghost" id="btnForceScan" type="button" title="忽略缓存，重新扫描全部源数据">
+          全量重扫
+        </button>
+        <button class="btn btn-primary" id="btnRefresh" type="button">
+          <span class="spin-icon" id="refreshSpinner">↻</span> 刷新数据
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- KPI + Charts -->
+    <section class="overview-section">
+      <div class="kpi-grid" id="kpiGrid"></div>
+
+      <div class="charts-grid">
+        <div class="card chart-card">
+          <div class="card-head">
+            <h2>各 Agent 使用占比</h2>
+            <span class="card-hint">点击图例可快速筛选</span>
+          </div>
+          <div class="donut-wrap" id="agentShareChart"></div>
+        </div>
+
+        <div class="card chart-card">
+          <div class="card-head">
+            <h2>每周活跃度</h2>
+            <span class="card-hint">近 12 周会话数（按最后活动时间）</span>
+          </div>
+          <div class="weekly-wrap" id="weeklyChart"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Search & Filters -->
+    <section class="toolbar card">
+      <div class="search-box">
+        <svg class="search-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="m20 20-3.5-3.5"></path>
+        </svg>
+        <input id="searchInput" type="search" placeholder="搜索项目名、路径或会话标题…" autocomplete="off" />
+      </div>
+
+      <div class="filter-pills" id="agentFilterPills"></div>
+
+      <div class="toolbar-right">
+        <label class="toggle-chip" id="missingFilterWrap" style="display:none">
+          <input type="checkbox" id="onlyMissingCheck" />
+          <span>仅看路径不存在</span>
+        </label>
+        <select id="sortSelect" class="select-input" aria-label="排序方式">
+          <option value="recent">按最近活动</option>
+          <option value="sessions">按会话数</option>
+          <option value="name">按项目名</option>
+        </select>
+      </div>
+    </section>
+
+    <!-- Main Project List -->
+    <section class="projects-section">
+      <div class="section-head">
+        <h2>项目列表 <span class="muted" id="projectCountLabel"></span></h2>
+        <span class="muted small">点击项目查看完整会话时间线</span>
+      </div>
+      <div class="project-list" id="projectList"></div>
+    </section>
+
+    <!-- Misc / No-Project Collapsible Group -->
+    <section class="misc-section card" id="miscSection">
+      <button class="misc-toggle" id="miscToggle" type="button" aria-expanded="false">
+        <div class="misc-toggle-left">
+          <span class="chevron" id="miscChevron">▸</span>
+          <strong>无项目 / 杂项</strong>
+          <span class="pill-muted" id="miscCountBadge">0 条会话</span>
+          <span class="muted small">包含无工作区对话、主目录/临时目录、客户端草稿区及忽略列表中的目录</span>
+        </div>
+        <span class="muted small" id="miscToggleHint">展开</span>
+      </button>
+      <div class="misc-body" id="miscBody" hidden></div>
+    </section>
+  </main>
+
+  <!-- Project Detail Timeline Drawer -->
+  <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+  <aside class="drawer" id="detailDrawer" aria-hidden="true">
+    <div class="drawer-header">
+      <div class="drawer-title-group">
+        <div class="drawer-title-row">
+          <h2 id="drawerProjectName">项目详情</h2>
+          <span class="badge-warn" id="drawerMissingBadge" hidden>文件夹不存在</span>
+        </div>
+        <div class="drawer-path mono" id="drawerProjectPath"></div>
+      </div>
+      <div class="drawer-header-actions">
+        <button class="btn btn-ghost btn-sm" id="drawerIgnoreBtn" type="button">忽略此目录</button>
+        <button class="icon-btn" id="drawerCloseBtn" type="button" aria-label="关闭">✕</button>
+      </div>
+    </div>
+
+    <div class="drawer-subbar">
+      <div class="drawer-agent-pills" id="drawerAgentPills"></div>
+      <span class="muted small" id="drawerSessionSummary"></span>
+    </div>
+    <div class="drawer-trail" id="drawerTrail" hidden></div>
+
+    <div class="drawer-body" id="drawerTimeline"></div>
+  </aside>
+
+  <!-- Ignore List Modal -->
+  <div class="modal-backdrop" id="ignoreModalBackdrop" hidden>
+    <div class="modal card" role="dialog" aria-modal="true" aria-labelledby="ignoreModalTitle">
+      <div class="modal-header">
+        <h2 id="ignoreModalTitle">忽略列表管理</h2>
+        <button class="icon-btn" id="ignoreModalClose" type="button" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted small">
+          加入忽略列表的目录（及其子目录）会自动归入底部的“无项目 / 杂项”，数据不会删除，随时可以恢复。
+          用户主目录、盘符根目录、系统临时目录和各客户端默认草稿区已自动内置归类。
+        </p>
+        <form class="ignore-form" id="ignoreForm">
+          <input type="text" id="ignorePathInput" placeholder="输入目录路径，例如 D:\temp" required />
+          <button class="btn btn-primary" type="submit">添加忽略</button>
+        </form>
+        <div class="ignore-list" id="ignoreListContainer"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Tooltip for Charts -->
+  <div class="chart-tooltip" id="chartTooltip" hidden></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

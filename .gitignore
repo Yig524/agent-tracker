@@ -1,0 +1,30 @@
+# Local index, SQLite sidecars and exported databases
+/data/
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+
+# Local logs, session exports and environment settings
+*.log
+*.jsonl
+*.jsonl.zstd
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+
+# Python and editor caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.lnk
